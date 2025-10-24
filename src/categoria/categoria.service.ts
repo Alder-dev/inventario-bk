@@ -1,4 +1,8 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  Injectable,
+  NotFoundException,
+  BadRequestException,
+} from '@nestjs/common';
 import { BaseService } from 'src/base.service';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { CrearCategoriaDto } from './DTO/crearCategoria.dto';
@@ -98,11 +102,24 @@ export class CategoriaService extends BaseService<Categoria> {
         throw new NotFoundException(`Categoría con id ${id} no encontrada`);
       }
 
+      const productosAsociados = await this.prismaService.producto.count({
+        where: { categoriaId: id },
+      });
+
+      if (productosAsociados > 0) {
+        throw new BadRequestException(
+          `No se puede eliminar la categoría con id ${id} porque tiene ${productosAsociados} producto(s) asociados`,
+        );
+      }
+
       return await this.prismaService.categoria.delete({
         where: { id },
       });
     } catch (error: unknown) {
       if (error instanceof NotFoundException) {
+        throw error;
+      }
+      if (error instanceof BadRequestException) {
         throw error;
       }
       const mensaje = error instanceof Error ? error.message : String(error);
